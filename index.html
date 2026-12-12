@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#1b1a2e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Titanenreich</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <header id="hud">
+      <div id="res">
+        <span class="r" title="Nahrung">🍖<b id="r-food">0</b></span>
+        <span class="r" title="Holz">🪵<b id="r-wood">0</b></span>
+        <span class="r" title="Stein">🪨<b id="r-stone">0</b></span>
+        <span class="r" title="Gold">🪙<b id="r-gold">0</b></span>
+        <span class="r" title="Bevölkerung">👥<b id="r-pop">0</b><small>/<i id="r-cap">0</i></small></span>
+      </div>
+      <div id="titan">
+        <div class="bar"><label>Hunger</label><div class="track"><div id="b-hunger" class="fill hunger"></div></div></div>
+        <div class="bar"><label>Laune</label><div class="track"><div id="b-mood" class="fill mood"></div></div></div>
+        <div class="bar"><label>Balance</label><div class="track balance"><div class="mid"></div><div id="b-bal" class="needle"></div></div></div>
+      </div>
+      <div id="dayline"><span id="day">Tag 1</span> · <span id="biome">Wiese</span><button id="menu-btn" aria-label="Menü">☰</button></div>
+    </header>
+
+    <main id="stage">
+      <canvas id="cv" width="144" height="208"></canvas>
+    </main>
+
+    <footer id="panel">
+      <div id="log"></div>
+      <div id="choose-label">Wohin soll der Titan morgen ziehen?</div>
+      <div id="paths">
+        <button class="path" id="path-0"></button>
+        <button class="path" id="path-1"></button>
+      </div>
+    </footer>
+
+    <div id="sheet" class="hidden">
+      <div class="sheet-inner">
+        <div class="sheet-head"><h2 id="sheet-title">Bauen</h2><button id="sheet-close" aria-label="Schließen">✕</button></div>
+        <div id="sheet-body"></div>
+      </div>
+    </div>
+
+    <div id="overlay" class="hidden">
+      <div class="box">
+        <h1 id="ov-title">TITANENREICH</h1>
+        <div id="ov-text"></div>
+        <button id="ov-btn">Los geht's</button>
+        <button id="ov-btn2" class="ghost hidden"></button>
+      </div>
+    </div>
+  </div>
+  <script src="game.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    }
+  </script>
+</body>
+</html>
