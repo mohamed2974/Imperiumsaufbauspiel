@@ -65,10 +65,14 @@
       </div>
     </div>
   </div>
+  <script src="art.js"></script>
   <script src="game.js"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+      // Sobald eine neue Version übernimmt, einmal neu laden (nur wenn vorher schon eine alte lief)
+      let hadController = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) location.reload(); hadController = true; });
     }
   </script>
 </body>

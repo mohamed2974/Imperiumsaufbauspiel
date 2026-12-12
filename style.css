@@ -64,7 +64,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .bopt { display: flex; gap: 10px; align-items: center; width: 100%; background: #3a3758; border: 2px solid #121120;
   padding: 6px; margin-bottom: 6px; text-align: left; }
 .bopt:disabled { opacity: .45; }
-.bopt canvas { width: 32px; height: 48px; image-rendering: pixelated; flex: none; }
+.bopt canvas { width: 48px; height: 72px; image-rendering: pixelated; flex: none; }
 .bopt .bt { font-weight: bold; font-size: 13px; }
 .bopt .bc { font-size: 11.5px; color: #ffd76a; }
 .bopt .bd { font-size: 11px; opacity: .85; line-height: 1.3; }

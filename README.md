@@ -30,11 +30,12 @@ Der Spielstand wird automatisch im Browser gespeichert. Über ☰ erschaffst du 
 
 ## Technik
 
-Reines HTML, CSS und JavaScript, ohne Build-Schritt und ohne Abhängigkeiten. Welt und Grafiken werden komplett im Code erzeugt (Rauschen für das Gelände, Pixel Art direkt im Canvas).
+Reines HTML, CSS und JavaScript, ohne Build-Schritt und ohne Abhängigkeiten. Welt und Grafiken werden komplett im Code erzeugt (Rauschen für das Gelände, Pixel Art direkt im Canvas). Die Karte wird in Stücken vorgezeichnet und zwischengespeichert, damit das Scrollen auch auf dem Handy flüssig bleibt.
 
 | Datei | Inhalt |
 | --- | --- |
 | `index.html` | Aufbau der Oberfläche |
 | `style.css` | Mobile-first Styling |
-| `game.js` | Welterzeugung, Wirtschaftssimulation, Jahreszeiten, Dorfbewohner mit Wegfindung, Nachbarreiche, Pixel-Art-Rendering, Steuerung |
+| `game.js` | Welterzeugung, Wirtschaftssimulation, Jahreszeiten, Dorfbewohner mit Wegfindung, Nachbarreiche, Kamera und Steuerung |
+| `art.js` | Pixel Art auf 32er Kacheln: Gelände mit weichen Übergängen, Bäume, Berge, Gebäude, Straßen, Mauern, Figuren |
 | `manifest.webmanifest`, `sw.js`, `icons/` | PWA: installierbar und offline spielbar |

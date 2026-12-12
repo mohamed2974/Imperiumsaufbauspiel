@@ -8,8 +8,8 @@
 
 // ---------- Grundwerte ----------
 const N = 160;               // Kartengröße in Feldern
-const T = 16;                // Feldgröße in Pixeln
-const CH = 16, CHPX = CH * T; // Kartenstücke für schnelles Zeichnen
+const T = 32;                // Feldgröße in Pixeln
+const CH = 8, CHPX = CH * T; // Kartenstücke für schnelles Zeichnen
 const SAVE_KEY = 'kronland-v1';
 const DAY_MS = 8000;         // ein Tag dauert 8 Sekunden (bei normaler Geschwindigkeit)
 const PLAYER_COLOR = '#ffd23f';
@@ -232,7 +232,8 @@ function newGame(seed) {
       break;
     }
   }
-  S.cam = { x: st.x * T + 8, y: st.y * T + 8, z: 2.6 };
+  S.cam = { x: st.x * T + T / 2, y: st.y * T + T / 2, z: 1.4 };
+  S.art = 2;
   simStats();
 }
 
@@ -261,6 +262,7 @@ function load() {
     const o = JSON.parse(localStorage.getItem(SAVE_KEY));
     if (!o || o.v !== 1) return false;
     o.rev = dec(o.rev); o.own = dec(o.own);
+    if (o.art !== 2) { o.cam.x *= 2; o.cam.y *= 2; o.cam.z = clamp(o.cam.z / 2, 0.4, 3.5); o.art = 2; }
     S = o; W = genWorld(S.seed);
     rebuildOcc(); rebuildRocc(); chunks.clear();
     return true;
@@ -298,9 +300,10 @@ function addRealmHouse(R, k, cx, cy, r) {
     const i = x + y * N;
     if (S.own[i] !== k + 2 || rocc[i]) continue;
     const t = W.base[i];
-    if (t !== GRASS && t !== SAND && t !== HILL && t !== FOREST) continue;
+    if (t !== GRASS && t !== SAND && t !== HILL) continue;
     R.houses.push([x, y, Math.random() < 0.3 && t === GRASS ? 1 : 0]);
     rocc[i] = 1;
+    if (typeof invalidateTile === 'function') invalidateTile(x, y);
     return;
   }
 }
@@ -322,6 +325,7 @@ function realmsDay() {
         if ((o && o !== k + 2) || rocc[x + y * N]) continue;
         R.villages.push([x, y, 3]);
         rocc[x + y * N] = 3;
+        invalidateTile(x, y);
         claim(k + 2, x, y, 3);
         if (R.met) log(`${R.name} gründet ein neues Dorf.`, 'info');
         break;
@@ -394,8 +398,7 @@ function prodText(t, x, y) {
 
 function setTile(i, t) {
   S.mod[i] = t;
-  const x = i % N, y = (i / N) | 0;
-  chunks.delete(((x / CH) | 0) + ',' + ((y / CH) | 0));
+  invalidateTile(i % N, (i / N) | 0);
 }
 
 function addBuilding(t, x, y) {
@@ -404,6 +407,7 @@ function addBuilding(t, x, y) {
   const b = { t, x, y, on: true, lvl: 0, res: 0, st: '', h: 50 };
   S.b.push(b);
   occ[i] = S.b.length;
+  invalidateTile(x, y);
   const d = B[t];
   if (d.terr) { claim(1, x, y, d.terr); reveal(x, y, d.see); }
   return b;
@@ -416,6 +420,7 @@ function removeBuilding(b) {
   for (const [g, v] of Object.entries(d.cost)) S.res[g] += Math.floor(v / 2);
   S.b.splice(k, 1);
   rebuildOcc();
+  invalidateTile(b.x, b.y);
   simStats();
 }
 
@@ -539,239 +544,7 @@ function hasMarket() { return S.b.some((b) => b.t === 'markt' && b.st !== 'nowor
 function buyPrice(R, g) { return Math.ceil(GOODS[g].p * LOT * (1.35 - R.rel * 0.0035)); }
 function sellPrice(R, g) { return Math.max(1, Math.floor(GOODS[g].p * LOT * (0.85 + R.rel * 0.003))); }
 
-// ---------- Pixel-Art ----------
-const OUT = '#24170f';
-function rect(g, x, y, w, h, c) { g.fillStyle = c; g.fillRect(x, y, w, h); }
-function box(g, x, y, w, h, c) { rect(g, x - 1, y - 1, w + 2, h + 2, OUT); rect(g, x, y, w, h, c); }
-function tri(g, x, y, w, h, c) {
-  for (let i = 0; i < h; i++) { const ins = Math.floor((h - 1 - i) * (w / 2) / h); rect(g, x + ins, y + i, w - 2 * ins, 1, c); }
-}
-function roof(g, x, y, w, h, c, cd) {
-  tri(g, x - 1, y - 1, w + 2, h + 1, OUT);
-  tri(g, x, y, w, h, c);
-  if (cd) {
-    for (let i = 0; i < h; i++) {
-      const ins = Math.floor((h - 1 - i) * (w / 2) / h), mid = x + (w >> 1), right = x + w - ins;
-      if (right > mid) rect(g, mid, y + i, right - mid, 1, cd);
-    }
-    rect(g, x, y + h - 1, w, 1, cd);
-  }
-}
-function flag(g, x, y, c) { rect(g, x, y, 1, 7, '#4a3a2a'); rect(g, x + 1, y, 5, 3, c); rect(g, x + 1, y + 3, 3, 1, c); }
-
-const SPR = {
-  haus0(g) { box(g, 3, 15, 10, 8, '#c89a5b'); rect(g, 7, 18, 2, 5, '#5a3a22'); rect(g, 4, 17, 2, 2, '#ffe08a'); rect(g, 10, 17, 2, 2, '#ffe08a');
-    rect(g, 10, 8, 2, 4, '#7a4a3a'); roof(g, 2, 9, 12, 6, '#b5452f', '#8a2f20'); },
-  haus1(g) { box(g, 2, 11, 12, 12, '#eadfc6'); rect(g, 2, 16, 12, 1, '#6b4a2e'); rect(g, 2, 11, 1, 12, '#6b4a2e'); rect(g, 13, 11, 1, 12, '#6b4a2e'); rect(g, 7, 11, 1, 5, '#6b4a2e');
-    for (const [x, y] of [[4, 13], [10, 13], [4, 18], [10, 18]]) rect(g, x, y, 2, 2, '#ffe08a');
-    rect(g, 7, 19, 2, 4, '#5a3a22'); rect(g, 11, 2, 2, 5, '#7a4a3a'); roof(g, 1, 4, 14, 7, '#4a5f8f', '#38496e'); },
-  haus2(g) { box(g, 1, 10, 14, 13, '#cfc8ba'); rect(g, 1, 15, 14, 1, '#a49d8f');
-    for (const x of [3, 7, 11]) { rect(g, x, 12, 2, 2, '#ffe08a'); rect(g, x, 17, 2, 2, '#ffe08a'); }
-    rect(g, 7, 19, 2, 4, '#5a3a22'); rect(g, 6, 18, 4, 1, '#a49d8f'); roof(g, 0, 3, 16, 7, '#6f3f8f', '#552f6e'); rect(g, 7, 1, 2, 2, '#ffd23f'); },
-  burg(g, c = PLAYER_COLOR) {
-    box(g, 2, 12, 12, 11, '#a9a49a'); for (const x of [2, 5, 8, 11]) rect(g, x, 10, 2, 2, '#a9a49a');
-    box(g, 0, 7, 4, 16, '#8f8a80'); box(g, 12, 7, 4, 16, '#8f8a80');
-    for (const x of [0, 2, 12, 14]) rect(g, x, 5, 1, 2, '#8f8a80');
-    rect(g, 6, 16, 4, 7, '#3a2a1a'); rect(g, 7, 15, 2, 1, '#3a2a1a'); rect(g, 1, 11, 2, 2, '#2a2a30'); rect(g, 13, 11, 2, 2, '#2a2a30');
-    rect(g, 4, 14, 1, 2, '#2a2a30'); rect(g, 11, 14, 1, 2, '#2a2a30');
-    flag(g, 7, 2, c); },
-  turm(g, c = PLAYER_COLOR) { box(g, 5, 7, 6, 16, '#a9a49a'); for (const x of [4, 7, 10]) rect(g, x, 5, 2, 2, '#a9a49a'); rect(g, 4, 7, 8, 1, '#8f8a80');
-    rect(g, 7, 11, 2, 3, '#2a2a30'); rect(g, 7, 18, 2, 5, '#3a2a1a'); flag(g, 7, 0, c); },
-  bergfried(g) { box(g, 3, 5, 10, 18, '#a9a49a'); for (const x of [2, 5, 8, 11, 13]) rect(g, x, 3, 2, 2, '#a9a49a'); rect(g, 2, 5, 12, 1, '#8f8a80');
-    rect(g, 5, 9, 2, 3, '#2a2a30'); rect(g, 9, 9, 2, 3, '#2a2a30'); rect(g, 6, 17, 4, 6, '#3a2a1a'); flag(g, 7, 0, PLAYER_COLOR); flag(g, 3, 0, PLAYER_COLOR); },
-  holzfaeller(g) { box(g, 2, 15, 8, 8, '#9a6a3a'); rect(g, 5, 18, 2, 5, '#4a2a18'); roof(g, 1, 10, 10, 5, '#5f7f34', '#4a6628');
-    for (const [x, y] of [[10, 20], [13, 20], [11, 17]]) { box(g, x, y, 3, 3, '#7a4a24'); rect(g, x + 1, y + 1, 1, 1, '#d9a860'); }
-    rect(g, 14, 14, 1, 3, '#6b4524'); rect(g, 13, 14, 2, 1, '#c8ccd0'); },
-  saege(g) { box(g, 1, 14, 10, 9, '#c08850'); roof(g, 0, 9, 12, 5, '#8a5a2a', '#6b4524'); rect(g, 4, 17, 3, 3, '#ffe08a');
-    box(g, 11, 15, 4, 4, '#c8ccd0'); rect(g, 12, 16, 2, 2, '#8a8e94'); rect(g, 9, 21, 7, 2, '#d9a860'); rect(g, 9, 21, 7, 1, '#b8884a'); },
-  steinbruch(g) { box(g, 1, 17, 5, 5, '#b8b3a8'); box(g, 6, 19, 4, 3, '#a9a49a'); box(g, 3, 13, 4, 4, '#c9c4b8'); box(g, 11, 20, 4, 2, '#9a958a');
-    rect(g, 12, 7, 1, 13, '#6b4524'); rect(g, 8, 7, 6, 1, '#6b4524'); rect(g, 9, 8, 1, 5, '#cfc8ba'); box(g, 8, 13, 3, 2, '#b8b3a8'); },
-  fischer(g) { rect(g, 0, 19, 16, 4, '#3f82c4'); rect(g, 1, 20, 3, 1, '#8cbde8'); rect(g, 10, 21, 4, 1, '#8cbde8');
-    rect(g, 4, 18, 1, 5, '#5a3a22'); rect(g, 10, 18, 1, 5, '#5a3a22'); box(g, 3, 13, 9, 5, '#c08850'); rect(g, 6, 14, 2, 4, '#4a2a18');
-    roof(g, 2, 8, 11, 5, '#3f6f8f', '#2f5470'); for (let k = 0; k < 4; k++) { rect(g, 12 + (k % 2), 10 + k * 2, 3, 1, '#d8d0b0'); }
-    rect(g, 13, 10, 1, 8, '#d8d0b0'); },
-  farm(g, sea = 1) {
-    rect(g, 0, 11, 16, 12, sea === 3 ? '#e6edf3' : '#8a6a3a');
-    for (let y = 12; y < 23; y += 2) {
-      if (sea === 0) { for (let x = 1; x < 15; x += 2) rect(g, x, y, 1, 1, '#7ac04a'); }
-      else if (sea === 1) { rect(g, 1, y, 14, 1, '#e8c860'); for (let x = 1; x < 15; x += 3) rect(g, x, y, 1, 1, '#c8a040'); }
-      else if (sea === 2) rect(g, 1, y, 14, 1, '#b8943a');
-      else rect(g, 1, y, 14, 1, '#c8d4e0');
-    }
-    if (sea === 2) for (const [x, y] of [[2, 13], [6, 17], [2, 19]]) { box(g, x, y, 2, 3, '#e8c860'); rect(g, x, y + 1, 2, 1, '#b8943a'); }
-    box(g, 10, 7, 5, 5, '#b5452f'); roof(g, 9, 4, 7, 3, '#7a2a1a'); rect(g, 12, 9, 1, 3, '#4a2a18'); },
-  muehle(g) { box(g, 4, 11, 8, 12, '#eadfc6'); rect(g, 7, 18, 2, 5, '#5a3a22'); rect(g, 7, 13, 2, 2, '#ffe08a'); roof(g, 3, 6, 10, 5, '#8a5a2a', '#6b4524'); },
-  baecker(g) { box(g, 2, 14, 12, 9, '#d8b080'); rect(g, 11, 4, 3, 8, '#8a4a3a'); roof(g, 1, 8, 14, 6, '#a8502a', '#843d20');
-    rect(g, 4, 18, 3, 3, '#ff9a3a'); rect(g, 5, 19, 1, 1, '#ffd040'); rect(g, 9, 17, 2, 6, '#5a3a22'); box(g, 12, 16, 2, 2, '#e0b060'); },
-  mine(g) { tri(g, 0, 8, 16, 15, '#7a7060'); tri(g, 2, 10, 12, 13, '#8f8470'); rect(g, 5, 15, 6, 8, '#1a1410');
-    rect(g, 4, 14, 1, 9, '#6b4524'); rect(g, 11, 14, 1, 9, '#6b4524'); rect(g, 4, 14, 8, 1, '#6b4524');
-    box(g, 12, 20, 4, 2, '#5a5a60'); rect(g, 12, 19, 1, 1, '#b8642a'); rect(g, 14, 19, 1, 1, '#b8642a'); },
-  koehler(g) { tri(g, 1, 12, 14, 11, OUT); tri(g, 2, 13, 12, 10, '#3a3330'); rect(g, 5, 18, 1, 1, '#ff7a2a'); rect(g, 9, 20, 1, 1, '#ff7a2a'); rect(g, 7, 15, 1, 1, '#ff9a3a');
-    rect(g, 11, 17, 1, 1, '#ff7a2a'); rect(g, 0, 21, 3, 2, '#7a4a24'); },
-  schmelze(g) { box(g, 2, 12, 11, 11, '#7a7569'); rect(g, 10, 3, 3, 9, '#6a655a'); rect(g, 9, 3, 5, 1, '#5a554a');
-    rect(g, 5, 16, 5, 5, '#ff8a2a'); rect(g, 6, 17, 3, 3, '#ffd040'); rect(g, 2, 12, 11, 1, '#9a958a'); },
-  schmiede(g) { rect(g, 2, 12, 1, 11, '#5a3a22'); rect(g, 13, 12, 1, 11, '#5a3a22'); roof(g, 1, 7, 14, 5, '#5a4a3a', '#46392c');
-    box(g, 3, 18, 3, 5, '#6a655a'); rect(g, 4, 19, 1, 2, '#ff7a2a'); box(g, 8, 19, 5, 2, '#3a3a40'); rect(g, 9, 21, 3, 2, '#3a3a40'); },
-  markt(g) { for (const [x, c] of [[0, '#d0453a'], [8, '#3f6fd8']]) {
-      rect(g, x, 11, 8, 3, OUT); for (let k = 0; k < 8; k += 2) { rect(g, x + k, 11, 1, 3, c); rect(g, x + k + 1, 11, 1, 3, '#f4ead5'); }
-      rect(g, x + 1, 14, 1, 8, '#5a3a22'); rect(g, x + 6, 14, 1, 8, '#5a3a22'); box(g, x + 1, 18, 6, 2, '#9a6a3a'); }
-    rect(g, 2, 17, 1, 1, '#e8c860'); rect(g, 4, 17, 2, 1, '#d0453a'); rect(g, 10, 17, 2, 1, '#6fcf6a'); rect(g, 13, 17, 1, 1, '#ffd040'); },
-  taverne(g) { box(g, 2, 13, 12, 10, '#eadfc6'); rect(g, 2, 17, 12, 1, '#6b4a2e'); rect(g, 4, 15, 2, 2, '#ffc060'); rect(g, 10, 15, 2, 2, '#ffc060');
-    rect(g, 7, 19, 2, 4, '#5a3a22'); roof(g, 1, 7, 14, 6, '#7a3a2a', '#5e2c20'); rect(g, 13, 13, 3, 1, '#5a3a22'); box(g, 14, 15, 2, 3, '#c8a050'); },
-  kirche(g) { box(g, 1, 13, 10, 10, '#cfc8ba'); roof(g, 0, 8, 12, 5, '#5a5a7a', '#46465e'); box(g, 11, 6, 4, 17, '#cfc8ba');
-    roof(g, 10, 0, 6, 6, '#5a5a7a', '#46465e'); rect(g, 12, 9, 2, 2, '#2a2a30'); rect(g, 4, 16, 3, 3, '#7ab0e0'); rect(g, 5, 15, 1, 1, '#7ab0e0'); rect(g, 5, 19, 2, 4, '#5a3a22'); },
-  garten(g) { box(g, 1, 13, 14, 10, '#3f7a32'); rect(g, 2, 14, 12, 8, '#5aa048'); rect(g, 7, 14, 2, 8, '#d8c090');
-    for (const [x, y, c] of [[3, 15, '#f07aa0'], [5, 17, '#ffd040'], [3, 19, '#ffffff'], [5, 20, '#d0453a'], [10, 15, '#ffd040'], [12, 17, '#f07aa0'], [10, 19, '#d0453a'], [12, 20, '#ffffff']]) rect(g, x, y, 1, 1, c); },
-  brunnen(g) { rect(g, 4, 10, 1, 8, '#5a3a22'); rect(g, 11, 10, 1, 8, '#5a3a22'); roof(g, 2, 6, 12, 4, '#8a5a2a', '#6b4524');
-    box(g, 3, 17, 10, 5, '#a9a49a'); rect(g, 4, 17, 8, 2, '#4a8ad0'); rect(g, 7, 12, 2, 4, '#6b4524'); },
-  statue(g) { box(g, 4, 17, 8, 6, '#cfc8ba'); rect(g, 4, 17, 8, 1, '#e8e2d6'); rect(g, 7, 8, 2, 9, '#d4b040'); rect(g, 7, 5, 2, 3, '#e0c060');
-    rect(g, 5, 10, 2, 1, '#d4b040'); rect(g, 9, 9, 2, 1, '#d4b040'); rect(g, 10, 6, 1, 3, '#c8ccd0'); rect(g, 6, 4, 4, 1, '#ffd23f'); },
-  rhaus(g, c) { box(g, 3, 15, 10, 8, '#c8a878'); rect(g, 7, 18, 2, 5, '#5a3a22'); rect(g, 4, 17, 2, 2, '#ffe08a'); roof(g, 2, 9, 12, 6, c, shade(c)); },
-};
-function shade(c) { const n = parseInt(c.slice(1), 16); const f = (v) => Math.floor(v * 0.72); return '#' + ((f(n >> 16) << 16) | (f((n >> 8) & 255) << 8) | f(n & 255)).toString(16).padStart(6, '0'); }
-
-const sprites = new Map();
-function sprite(key, fn, arg) {
-  let s = sprites.get(key);
-  if (!s) {
-    s = document.createElement('canvas'); s.width = 16; s.height = 24;
-    const g = s.getContext('2d'); fn(g, arg);
-    sprites.set(key, s);
-  }
-  return s;
-}
-function spriteFor(t, lvl) {
-  if (t === 'farm') { const sea = season(); return sprite('farm' + sea, SPR.farm, sea); }
-  if (t === 'haus') return sprite('haus' + lvl, SPR['haus' + lvl]);
-  return SPR[t] ? sprite(t, SPR[t]) : null;
-}
-
-// Schnee auf Dächern: die obersten Pixel jeder Spalte werden weiß
-const snowCache = new Map();
-function snowy(s) {
-  let w = snowCache.get(s);
-  if (w) return w;
-  w = document.createElement('canvas'); w.width = 16; w.height = 24;
-  const g = w.getContext('2d'); g.drawImage(s, 0, 0);
-  const d = g.getImageData(0, 0, 16, 24).data;
-  for (let x = 0; x < 16; x++) {
-    let n = 0;
-    for (let y = 0; y < 24 && n < 2; y++) if (d[(y * 16 + x) * 4 + 3] > 0) { rect(g, x, y, 1, 1, n ? '#d6e0ea' : '#f6f9fc'); n++; }
-  }
-  snowCache.set(s, w);
-  return w;
-}
-
-// ---------- Gelände zeichnen ----------
-const chunks = new Map();
-function drawTree(g, x, y, pine, v, sea = 1) {
-  if (pine) {
-    rect(g, x + 2, y + 6, 1, 2, '#5a3a22');
-    tri(g, x, y, 5, 7, '#2a5e34'); rect(g, x + 2, y + 1, 1, 2, '#3f7a46');
-    if (sea === 3) { rect(g, x + 2, y, 1, 1, '#f6f9fc'); rect(g, x + 1, y + 3, 2, 1, '#f6f9fc'); rect(g, x, y + 6, 3, 1, '#e6edf3'); rect(g, x + 3, y + 5, 2, 1, '#e6edf3'); }
-    return;
-  }
-  if (sea === 3) { // kahle Laubbäume mit Schnee
-    rect(g, x + 2, y + 1, 1, 6, '#5a4030'); rect(g, x, y + 2, 2, 1, '#5a4030'); rect(g, x + 3, y + 1, 2, 1, '#5a4030'); rect(g, x + 3, y + 3, 1, 1, '#5a4030');
-    rect(g, x, y + 1, 2, 1, '#f6f9fc'); rect(g, x + 3, y, 2, 1, '#f6f9fc'); rect(g, x + 2, y, 1, 1, '#f6f9fc');
-    return;
-  }
-  let main = '#2f6a2e', hi = v < 0.5 ? '#5a9a42' : '#4a8a3a', sh = '#24552a';
-  if (sea === 0) { main = '#3f8a36'; hi = v < 0.25 ? '#f0a8c8' : '#7ac050'; sh = '#2f6a2e'; }
-  if (sea === 2) {
-    const k = Math.floor(v * 3);
-    main = ['#c8641e', '#b8402a', '#d4a030'][k]; hi = ['#e8a040', '#d86a40', '#f0c860'][k]; sh = ['#8a3a1a', '#7a2a1a', '#a07020'][k];
-  }
-  rect(g, x + 2, y + 5, 1, 2, '#5a3a22');
-  rect(g, x, y + 1, 5, 4, main); rect(g, x + 1, y, 3, 6, main);
-  rect(g, x + 1, y + 1, 2, 1, hi); rect(g, x + 1, y + 4, 3, 1, sh);
-}
-const PAL = { // Gras je Jahreszeit: Grundfarben, Halme, Waldboden
-  grass: [['#6cb04c', '#74b852', '#68aa48'], ['#6aa84a', '#70ae4e', '#66a346'], ['#a0a24c', '#a8a452', '#98984a'], ['#e6edf3', '#eef3f8', '#e0e8f0']],
-  blade: [['#5a9a40', '#8acc62'], ['#5a9440', '#84c25e'], ['#8a8a3e', '#c0b060'], ['#c8d4e0', '#ffffff']],
-  forest: ['#5c9c42', '#5a9640', '#8a8a40', '#dfe7ee'],
-  hill: [['#93a25c', '#aab86e', '#7a8a48', '#6f7e40'], ['#93a25c', '#aab86e', '#7a8a48', '#6f7e40'], ['#a49a58', '#bab06a', '#8a7e44', '#7a7040'], ['#d8e0e8', '#f4f8fb', '#b8c4d0', '#a8b4c4']],
-};
-let SEA = 0; // Jahreszeit, mit der die Kartenstücke gezeichnet werden
-function drawTile(g, tx, ty, ox, oy) {
-  const i = tx + ty * N, t = ter(i), sd = S.seed;
-  const h = (a) => hash(tx, ty, sd + a);
-  const dots = (n, cols, a) => { for (let k = 0; k < n; k++) rect(g, ox + ((h(a + k) * 15) | 0), oy + ((h(a + 20 + k) * 15) | 0), 1, 1, cols[k % cols.length]); };
-  const land = (j) => j >= 0 && ter(j) >= SAND;
-  switch (t) {
-    case DEEP:
-      rect(g, ox, oy, T, T, SEA === 3 ? '#244e84' : '#2a5a92');
-      if (h(1) < 0.5) rect(g, ox + ((h(2) * 12) | 0), oy + ((h(3) * 14) | 0), 3, 1, '#3a6ca6');
-      break;
-    case SHALLOW:
-      if (SEA === 3) { // zugefroren
-        rect(g, ox, oy, T, T, '#b4d4ec'); dots(5, ['#e0f0fb', '#9cc4e4'], 1);
-        if (h(7) < 0.4) { const x = ox + 2 + ((h(8) * 8) | 0), y = oy + 3 + ((h(9) * 8) | 0); rect(g, x, y, 4, 1, '#8ab4d8'); rect(g, x + 3, y + 1, 1, 2, '#8ab4d8'); }
-        break;
-      }
-      rect(g, ox, oy, T, T, '#3f82c4'); dots(3, ['#5a9ad6'], 1);
-      if (ty > 0 && land(i - N)) for (let x = 0; x < T; x += 2) rect(g, ox + x, oy, 1 + (h(x) < 0.5), 1, '#9cc8ee');
-      if (ty < N - 1 && land(i + N)) for (let x = 0; x < T; x += 2) rect(g, ox + x, oy + T - 1, 1 + (h(x + 30) < 0.5), 1, '#9cc8ee');
-      if (tx > 0 && land(i - 1)) for (let y = 0; y < T; y += 2) rect(g, ox, oy + y, 1, 1 + (h(y + 60) < 0.5), '#9cc8ee');
-      if (tx < N - 1 && land(i + 1)) for (let y = 0; y < T; y += 2) rect(g, ox + T - 1, oy + y, 1, 1 + (h(y + 90) < 0.5), '#9cc8ee');
-      break;
-    case SAND:
-      rect(g, ox, oy, T, T, SEA === 3 ? '#e4dcc8' : '#e2cc8c'); dots(6, SEA === 3 ? ['#ffffff', '#cdbf9a'] : ['#cdb372', '#f0dca0'], 1);
-      break;
-    case GRASS: case FOREST: {
-      const v = h(5), gc = PAL.grass[SEA], bl = PAL.blade[SEA];
-      rect(g, ox, oy, T, T, t === FOREST ? PAL.forest[SEA] : gc[v < 0.33 ? 0 : v < 0.66 ? 1 : 2]);
-      for (let k = 0; k < 5; k++) rect(g, ox + ((h(10 + k) * 15) | 0), oy + ((h(20 + k) * 14) | 0), 1, 2, bl[k % 2]);
-      if (t === GRASS) {
-        const fx = ox + 3 + ((h(31) * 10) | 0), fy = oy + 3 + ((h(32) * 10) | 0);
-        if (SEA <= 1 && h(9) < (SEA === 0 ? 0.25 : 0.1)) rect(g, fx, fy, 1, 1, ['#ffffff', '#ffd040', '#f07aa0'][(h(33) * 3) | 0]);
-        if (SEA === 0 && h(34) < 0.15) rect(g, fx + 2, fy + 1, 1, 1, '#f07aa0');
-        if (SEA === 2 && h(9) < 0.35) { rect(g, fx, fy, 2, 1, '#c8641e'); rect(g, fx + 4, fy + 3, 1, 1, '#d4a030'); }
-      }
-      if (t === FOREST) {
-        const spots = [[1, 1], [8, 0], [4, 6], [10, 7], [1, 9], [7, 10]];
-        for (let k = 0; k < spots.length; k++) {
-          if (h(40 + k) < 0.35) continue;
-          drawTree(g, ox + spots[k][0] + ((h(50 + k) * 2) | 0), oy + spots[k][1], h(60 + k) < 0.3, h(70 + k), SEA);
-        }
-      }
-      break;
-    }
-    case HILL: case ORE: {
-      const hp = PAL.hill[SEA];
-      rect(g, ox, oy, T, T, hp[0]);
-      for (let k = 0; k < 2; k++) {
-        const x = ox + 1 + ((h(80 + k) * 8) | 0), y = oy + 3 + k * 6 + ((h(85 + k) * 2) | 0);
-        rect(g, x + 1, y, 5, 1, hp[1]); rect(g, x, y + 1, 7, 1, hp[1]); rect(g, x, y + 2, 7, 1, hp[2]); rect(g, x + 1, y + 3, 5, 1, hp[3]);
-      }
-      if (t === ORE) { dots(7, ['#b8642a', '#7a3a1a', '#d07a3a'], 100); rect(g, ox + 6, oy + 7, 3, 2, '#5a4a40'); rect(g, ox + 7, oy + 7, 1, 1, '#b8642a'); }
-      break;
-    }
-    case MOUNT: {
-      rect(g, ox, oy, T, T, '#7f7a72');
-      const snow = W.elev[i] > 0.45 || SEA === 3, snowRows = SEA === 3 ? (W.elev[i] > 0.45 ? 8 : 5) : 4;
-      for (let r = 0; r < 12; r++) {
-        const w = 2 + r, x = ox + 8 - (w >> 1), y = oy + 2 + r;
-        rect(g, x, y, w >> 1, 1, '#a8a39c'); rect(g, x + (w >> 1), y, w - (w >> 1), 1, '#625e58');
-        if (snow && r < snowRows) { rect(g, x, y, w, 1, r < snowRows - 1 ? '#f0f0f4' : '#d0d0dc'); }
-      }
-      dots(3, ['#6e6a64'], 120);
-      break;
-    }
-  }
-}
-function getChunk(cx, cy) {
-  if (season() !== SEA) { SEA = season(); chunks.clear(); }
-  const key = cx + ',' + cy;
-  let c = chunks.get(key);
-  if (!c) {
-    c = document.createElement('canvas'); c.width = CHPX; c.height = CHPX;
-    const g = c.getContext('2d');
-    for (let y = 0; y < CH; y++) for (let x = 0; x < CH; x++) drawTile(g, cx * CH + x, cy * CH + y, x * T, y * T);
-    chunks.set(key, c);
-  }
-  return c;
-}
+// Pixel-Art (Gebäude, Gelände, Figuren) steht in art.js
 
 // Nebel: 1 Pixel pro Feld, weich hochskaliert
 const fogCv = document.createElement('canvas'); fogCv.width = N; fogCv.height = N;
@@ -801,7 +574,7 @@ let mode = null; // { t, sel: {x,y} }
 
 function clampCam() {
   const c = S.cam;
-  c.z = clamp(c.z, 0.8, 7);
+  c.z = clamp(c.z, 0.4, 3.5);
   c.x = clamp(c.x, 0, N * T); c.y = clamp(c.y, 0, N * T);
 }
 
@@ -809,131 +582,131 @@ function draw(now, dt) {
   const c = S.cam, sc = c.z * dpr;
   const left = c.x - vw / 2 / c.z, top = c.y - vh / 2 / c.z;
   const X = (wx) => Math.round((wx - left) * sc), Y = (wy) => Math.round((wy - top) * sc);
+  const blit = (spr, wx, wy, ww, wh) => { const x0 = X(wx), y0 = Y(wy); ctx.drawImage(spr, x0, y0, X(wx + ww) - x0, Y(wy + wh) - y0); };
   ctx.imageSmoothingEnabled = false;
-  ctx.fillStyle = '#2a5a92'; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.fillStyle = '#245a94'; ctx.fillRect(0, 0, cv.width, cv.height);
 
-  // Gelände
+  // Gelände (neue Kartenstücke nur, solange Zeit für dieses Bild übrig ist)
+  chunkBudget = performance.now() + (firstFrame ? 3000 : 12);
+  firstFrame = false;
   const nC = N / CH;
   const c0x = clamp(Math.floor(left / CHPX), 0, nC - 1), c1x = clamp(Math.floor((left + vw / c.z) / CHPX), 0, nC - 1);
   const c0y = clamp(Math.floor(top / CHPX), 0, nC - 1), c1y = clamp(Math.floor((top + vh / c.z) / CHPX), 0, nC - 1);
-  for (let cy = c0y; cy <= c1y; cy++) for (let cx = c0x; cx <= c1x; cx++) {
-    const x0 = X(cx * CHPX), y0 = Y(cy * CHPX);
-    ctx.drawImage(getChunk(cx, cy), x0, y0, X((cx + 1) * CHPX) - x0, Y((cy + 1) * CHPX) - y0);
-  }
+  for (let cy = c0y; cy <= c1y; cy++) for (let cx = c0x; cx <= c1x; cx++) blit(getChunk(cx, cy), cx * CHPX, cy * CHPX, CHPX, CHPX);
   const tx0 = clamp(Math.floor(left / T) - 1, 0, N - 1), tx1 = clamp(Math.floor((left + vw / c.z) / T) + 1, 0, N - 1);
   const ty0 = clamp(Math.floor(top / T) - 1, 0, N - 1), ty1 = clamp(Math.floor((top + vh / c.z) / T) + 2, 0, N - 1);
   const ts = T * sc, px1 = Math.max(1, Math.round(sc));
+  const sea = season();
 
-  // Glitzern auf dem Wasser
-  const ph = Math.floor(now / 700);
-  ctx.fillStyle = '#b8dcf8';
-  for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
-    const i = x + y * N;
-    if (ter(i) <= SHALLOW && hash(x, y, ph) < 0.06) ctx.fillRect(X(x * T + 4 + ((hash(x, y, ph + 1) * 8) | 0)), Y(y * T + 6 + ((hash(x, y, ph + 2) * 6) | 0)), px1 * 3, px1);
+  // Wellen und Glitzern auf dem Wasser
+  if (sea !== 3) {
+    const ph = Math.floor(now / 900);
+    for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
+      if (ter(x + y * N) > SHALLOW) continue;
+      const hv = hash(x, y, ph);
+      if (hv < 0.12) {
+        const wx = x * T + 4 + ((hash(x, y, ph + 1) * 20) | 0), wy = y * T + 6 + ((hash(x, y, ph + 2) * 20) | 0);
+        ctx.fillStyle = hv < 0.04 ? '#e8f4fc' : 'rgba(200,230,250,.55)';
+        ctx.fillRect(X(wx), Y(wy), X(wx + 5) - X(wx), px1); ctx.fillRect(X(wx + 1), Y(wy - 1), X(wx + 3) - X(wx + 1), px1);
+      }
+    }
   }
 
   // Landesgrenzen
+  const bw = Math.max(1, Math.round(sc * 2));
   for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
     const i = x + y * N, o = S.own[i];
     if (!o || !S.rev[i]) continue;
     const col = ownerColor(o), sx = X(x * T), sy = Y(y * T), sw = X(x * T + T) - sx, sh = Y(y * T + T) - sy;
-    ctx.globalAlpha = 0.08; ctx.fillStyle = col; ctx.fillRect(sx, sy, sw, sh);
-    ctx.globalAlpha = 0.9;
-    const bw = Math.max(1, Math.round(sc * 1.2));
-    if (y === 0 || S.own[i - N] !== o) ctx.fillRect(sx, sy, sw, bw);
-    if (y === N - 1 || S.own[i + N] !== o) ctx.fillRect(sx, sy + sh - bw, sw, bw);
-    if (x === 0 || S.own[i - 1] !== o) ctx.fillRect(sx, sy, bw, sh);
-    if (x === N - 1 || S.own[i + 1] !== o) ctx.fillRect(sx + sw - bw, sy, bw, sh);
+    ctx.globalAlpha = 0.07; ctx.fillStyle = col; ctx.fillRect(sx, sy, sw, sh);
+    const n = y > 0 && S.own[i - N] === o, s2 = y < N - 1 && S.own[i + N] === o, w = x > 0 && S.own[i - 1] === o, e = x < N - 1 && S.own[i + 1] === o;
+    if (n && s2 && w && e) continue;
+    ctx.globalAlpha = 0.85;
+    const dash = (x0, y0, ww, hh, horiz) => { for (let k = 0; k < 4; k++) if ((k + x + y) % 2 === 0) horiz ? ctx.fillRect(x0 + (k * ww) / 4, y0, ww / 4, hh) : ctx.fillRect(x0, y0 + (k * hh) / 4, ww, hh / 4); };
+    ctx.fillStyle = col;
+    if (!n) dash(sx, sy, sw, bw, true);
+    if (!s2) dash(sx, sy + sh - bw, sw, bw, true);
+    if (!w) dash(sx, sy, bw, sh, false);
+    if (!e) dash(sx + sw - bw, sy, bw, sh, false);
   }
   ctx.globalAlpha = 1;
 
   // gültige Bauplätze
   if (mode && valid) {
-    ctx.fillStyle = mode.t === 'abriss' ? 'rgba(255,90,70,.28)' : 'rgba(120,255,120,.22)';
+    ctx.fillStyle = mode.t === 'abriss' ? 'rgba(255,90,70,.28)' : 'rgba(140,255,120,.25)';
     for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
       if (!valid[x + y * N]) continue;
       const sx = X(x * T), sy = Y(y * T);
-      ctx.fillRect(sx + px1, sy + px1, X(x * T + T) - sx - 2 * px1, Y(y * T + T) - sy - 2 * px1);
+      ctx.fillRect(sx + 2 * px1, sy + 2 * px1, X(x * T + T) - sx - 4 * px1, Y(y * T + T) - sy - 4 * px1);
     }
   }
 
-  // Straßen und Mauern (flach, verbinden sich)
-  const roadAt = (x, y, t) => inMap(x, y) && occ[x + y * N] && S.b[occ[x + y * N] - 1].t === t;
+  // Straßen liegen flach, alles andere wird von hinten nach vorn sortiert
+  const typeAt = (x, y) => (inMap(x, y) && occ[x + y * N] ? S.b[occ[x + y * N] - 1].t : '');
+  const maskOf = (b, t) => (typeAt(b.x, b.y - 1) === t ? 1 : 0) | (typeAt(b.x + 1, b.y) === t ? 2 : 0) | (typeAt(b.x, b.y + 1) === t ? 4 : 0) | (typeAt(b.x - 1, b.y) === t ? 8 : 0);
   const items = [];
   for (const b of S.b) {
     if (b.x < tx0 || b.x > tx1 || b.y < ty0 || b.y > ty1) continue;
-    if (b.t === 'strasse' || b.t === 'mauer') {
-      const flat = b.t === 'strasse', col = flat ? '#b99a6a' : '#9a958a', dark = flat ? '#9a7a4a' : '#6a655a';
-      const sx = b.x * T, sy = b.y * T, u = (v) => v * sc;
-      const seg = (x, y, w, h) => { ctx.fillStyle = dark; ctx.fillRect(X(sx + x) - px1, Y(sy + y) - px1, Math.round(u(w)) + 2 * px1, Math.round(u(h)) + 2 * px1); ctx.fillStyle = col; ctx.fillRect(X(sx + x), Y(sy + y), Math.round(u(w)), Math.round(u(h))); };
-      const a = flat ? 5 : 6, w = flat ? 6 : 4;
-      seg(a, a, w, w);
-      if (roadAt(b.x, b.y - 1, b.t)) seg(a, 0, w, a);
-      if (roadAt(b.x, b.y + 1, b.t)) seg(a, a + w, w, T - a - w);
-      if (roadAt(b.x - 1, b.y, b.t)) seg(0, a, a, w);
-      if (roadAt(b.x + 1, b.y, b.t)) seg(a + w, a, T - a - w, w);
-      if (!flat) { ctx.fillStyle = '#b8b3a8'; ctx.fillRect(X(sx + a), Y(sy + a), Math.round(u(w)), px1); }
-      continue;
-    }
-    items.push({ y: b.y, b });
+    if (b.t === 'strasse') { blit(roadSprite(maskOf(b, 'strasse'), sea), b.x * T, b.y * T - OVER, SW, SH); continue; }
+    items.push({ y: b.y, b, spr: b.t === 'mauer' ? wallSprite(maskOf(b, 'mauer')) : null });
   }
   // fremde Reiche
   S.realms.forEach((R, k) => {
     const vis = (x, y) => x >= tx0 && x <= tx1 && y >= ty0 && y <= ty1 && S.rev[x + y * N];
-    if (vis(R.cx, R.cy)) items.push({ y: R.cy, spr: sprite('rburg' + k, SPR.burg, R.color), x: R.cx });
-    for (const v of R.villages) if (vis(v[0], v[1])) items.push({ y: v[1], spr: sprite('rturm' + k, SPR.turm, R.color), x: v[0] });
-    for (const [x, y, f] of R.houses) if (vis(x, y)) items.push({ y, x, spr: f ? spriteFor('farm') : sprite('rhaus' + k, SPR.rhaus, R.color) });
+    if (vis(R.cx, R.cy)) items.push({ y: R.cy, spr: realmSprite('burg', k, R.color), x: R.cx });
+    for (const v of R.villages) if (vis(v[0], v[1])) items.push({ y: v[1], spr: realmSprite('turm', k, R.color), x: v[0] });
+    for (const [x, y, f] of R.houses) if (vis(x, y)) items.push({ y, x, spr: f ? spriteFor('farm') : realmSprite('haus', k, R.color) });
   });
   // Dorfbewohner
-  if (c.z >= 1.3) for (const w of walkers) {
+  if (c.z >= 0.6) for (const w of walkers) {
     const p = walkerPos(w), tx = Math.floor(p.x / T), ty = Math.floor(p.y / T);
     if (tx < tx0 || tx > tx1 || ty < ty0 || ty > ty1 || !S.rev[tx + ty * N]) continue;
     items.push({ z: p.y / T, w, p });
   }
-  const sea = season();
   items.sort((a, b) => (a.z ?? a.y + 1) - (b.z ?? b.y + 1));
   for (const it of items) {
-    if (it.w) { drawWalker(it.w, it.p, X, Y, sc); continue; }
+    if (it.w) { drawWalkerFig(it.w, it.p, X, Y, sc); continue; }
     const x = it.b ? it.b.x : it.x, y = it.y;
     let spr = it.spr || spriteFor(it.b.t, it.b.lvl);
     if (sea === 3) spr = snowy(spr);
-    const sx = X(x * T), sy = Y(y * T - 8);
-    ctx.drawImage(spr, sx, sy, X(x * T + T) - sx, Y(y * T + T) - sy);
+    blit(spr, x * T, y * T - OVER, SW, SH);
     if (!it.b) continue;
     const b = it.b;
-    if (b.t === 'muehle') {
-      const a = b.st === 'ok' ? now / 500 : 0.4;
-      ctx.save(); ctx.translate(X(x * T + 8), Y(y * T - 8 + 10));
+    if (b.t === 'muehle') { // Windmühlenflügel
+      const a = b.st === 'ok' ? now / 600 : 0.4;
+      ctx.save(); ctx.translate(X(x * T + MILL_HUB[0]), Y(y * T - OVER + MILL_HUB[1]));
       for (let k = 0; k < 4; k++) {
         ctx.rotate(Math.PI / 2);
-        ctx.fillStyle = OUT; ctx.fillRect(0, -1.5 * sc, 9 * sc, 3 * sc);
-        ctx.fillStyle = '#eadfc6'; ctx.fillRect(sc, -sc, 7.5 * sc, 2 * sc);
-        ctx.fillStyle = '#8a5a2a'; ctx.fillRect(0, -0.5 * sc, 8 * sc, sc);
+        ctx.fillStyle = OUT; ctx.fillRect(-sc, -sc, 18 * sc, 2 * sc);
+        ctx.fillRect(4 * sc, -sc, 14 * sc, 6 * sc);
+        ctx.fillStyle = '#eadfc6'; ctx.fillRect(5 * sc, 0, 12 * sc, 4 * sc);
+        ctx.fillStyle = '#8a5a2a'; ctx.fillRect(0, -0.5 * sc, 17 * sc, sc);
+        ctx.fillRect(9 * sc, 0, sc, 4 * sc); ctx.fillRect(13 * sc, 0, sc, 4 * sc);
       }
       ctx.restore();
+      ctx.fillStyle = OUT; ctx.fillRect(X(x * T + 15), Y(y * T - OVER + 16), X(x * T + 18) - X(x * T + 15), Y(y * T - OVER + 19) - Y(y * T - OVER + 16));
     }
     // Rauch
-    const sm = SMOKE[b.t];
+    const sm = SMOKE[b.t === 'haus' ? 'haus' + b.lvl : b.t];
     if (sm && (b.t === 'haus' ? b.res > 0 : b.st === 'ok') && Math.random() < dt * 0.0025) {
-      const [ox, oy] = b.t === 'haus' ? SMOKE['haus' + b.lvl] : sm;
-      particles.push({ x: x * T + ox, y: y * T - 8 + oy, life: 1, vx: (Math.random() - 0.3) * 0.004 });
+      particles.push({ x: x * T + sm[0], y: y * T - OVER + sm[1], life: 1, vx: (Math.random() - 0.3) * 0.008 });
     }
     if (b.st === 'noworker' || b.st === 'noinput' || b.st === 'noyield' || b.st === 'paused') {
-      const r = 3 * sc, bx = X(x * T + 13), by = Y(y * T - 7);
-      ctx.fillStyle = OUT; ctx.fillRect(bx - r - px1, by - r - px1, 2 * r + 2 * px1, 2 * r + 2 * px1);
+      const r = Math.round(5 * sc), bx = X(x * T + 26), by = Y(y * T - 12);
+      ctx.fillStyle = OUT; ctx.beginPath(); ctx.arc(bx, by, r + px1, 0, 7); ctx.fill();
       ctx.fillStyle = b.st === 'paused' ? '#888' : b.st === 'noworker' ? '#e0503a' : '#e0a03a';
-      ctx.fillRect(bx - r, by - r, 2 * r, 2 * r);
-      ctx.fillStyle = '#fff'; ctx.font = `bold ${Math.round(5 * sc)}px monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(b.st === 'paused' ? 'z' : b.st === 'noworker' ? '!' : '?', bx, by + sc * 0.3);
+      ctx.beginPath(); ctx.arc(bx, by, r, 0, 7); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = `bold ${Math.round(7 * sc)}px monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(b.st === 'paused' ? 'z' : b.st === 'noworker' ? '!' : '?', bx, by + sc * 0.5);
     }
   }
 
   // Rauchpartikel
   for (const p of particles) {
-    p.life -= dt * 0.0005; p.y -= dt * 0.006; p.x += p.vx * dt;
-    ctx.globalAlpha = Math.max(0, p.life) * 0.6; ctx.fillStyle = '#d8d4cc';
-    const s = Math.round((2 + (1 - p.life) * 2) * sc);
-    ctx.fillRect(X(p.x), Y(p.y), s, s);
+    p.life -= dt * 0.0004; p.y -= dt * 0.012; p.x += p.vx * dt;
+    const s = 2 + (1 - p.life) * 5;
+    ctx.globalAlpha = Math.max(0, p.life) * 0.55; ctx.fillStyle = '#e4e0d8';
+    ctx.fillRect(X(p.x - s / 2), Y(p.y - s / 2), Math.round(s * sc), Math.round(s * sc));
   }
   ctx.globalAlpha = 1;
   particles = particles.filter((p) => p.life > 0);
@@ -950,22 +723,21 @@ function draw(now, dt) {
   // Auswahl
   if (mode && mode.sel) {
     const { x, y } = mode.sel, ok = !canPlace(mode.t, x, y);
-    const spr = spriteFor(mode.t, 0);
+    const spr = mode.t === 'mauer' ? wallSprite(0) : mode.t === 'strasse' ? roadSprite(0, sea) : spriteFor(mode.t, 0);
     if (spr && ok && mode.t !== 'abriss') {
       ctx.globalAlpha = 0.75 + 0.2 * Math.sin(now / 200);
-      const sx = X(x * T), sy = Y(y * T - 8);
-      ctx.drawImage(spr, sx, sy, X(x * T + T) - sx, Y(y * T + T) - sy);
+      blit(spr, x * T, y * T - OVER, SW, SH);
       ctx.globalAlpha = 1;
     }
-    ctx.strokeStyle = ok ? '#ffffff' : '#ff5a46'; ctx.lineWidth = Math.max(2, sc);
+    ctx.strokeStyle = ok ? '#ffffff' : '#ff5a46'; ctx.lineWidth = Math.max(2, sc * 1.5);
     ctx.strokeRect(X(x * T), Y(y * T), ts, ts);
   }
   if (inspect) {
-    ctx.strokeStyle = '#ffd76a'; ctx.lineWidth = Math.max(2, sc);
+    ctx.strokeStyle = '#ffd76a'; ctx.lineWidth = Math.max(2, sc * 1.5);
     ctx.strokeRect(X(inspect.x * T), Y(inspect.y * T), ts, ts);
   }
 }
-const SMOKE = { haus: 1, haus0: [11, 7], haus1: [12, 1], haus2: [8, 2], baecker: [12, 3], koehler: [8, 11], schmelze: [11, 2], schmiede: [4, 17] };
+let firstFrame = true;
 
 // ---------- Eingabe: ziehen, zoomen, tippen ----------
 const ptrs = new Map();
@@ -973,7 +745,7 @@ let drag = null, pinch = null, inspect = null;
 function screenToWorld(sx, sy) { const c = S.cam; return { x: c.x + (sx - vw / 2) / c.z, y: c.y + (sy - vh / 2) / c.z }; }
 function zoomAt(sx, sy, z) {
   const w = screenToWorld(sx, sy);
-  S.cam.z = clamp(z, 0.8, 7);
+  S.cam.z = clamp(z, 0.4, 3.5);
   S.cam.x = w.x - (sx - vw / 2) / S.cam.z; S.cam.y = w.y - (sy - vh / 2) / S.cam.z;
   clampCam();
 }
@@ -1093,11 +865,8 @@ function refreshSheet() {
     const [t, l] = c.dataset.spr.split(':');
     const s = t === 'wald' ? treeIcon() : t === 'abriss' ? null : spriteFor(t, +l || 0);
     const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
-    if (s) g.drawImage(s, 0, 0, 32, 48); else { g.font = '22px sans-serif'; g.fillText('💥', 4, 34); }
+    if (s) g.drawImage(s, 0, 0); else { g.font = '22px sans-serif'; g.fillText('💥', 4, 34); }
   });
-}
-function treeIcon() {
-  return sprite('treeicon', (g) => { rect(g, 0, 8, 16, 16, '#5a9640'); drawTree(g, 1, 9, false, 0.2); drawTree(g, 9, 11, true, 0); drawTree(g, 5, 15, false, 0.7); });
 }
 $('sheet-close').onclick = closeSheet;
 $('sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') closeSheet(); });
@@ -1125,7 +894,7 @@ const SHEETS = {
     if (!S.b.includes(b)) return [null];
     const d = B[b.t];
     let title = b.t === 'haus' ? HOUSE[b.lvl].n : d.n, h = '';
-    h += `<p><canvas width="32" height="48" data-spr="${b.t}:${b.lvl}" style="float:left;margin:0 10px 4px 0;width:32px;height:48px;image-rendering:pixelated"></canvas>`;
+    h += `<p><canvas width="32" height="48" data-spr="${b.t}:${b.lvl}" style="float:left;margin:0 10px 4px 0;width:48px;height:72px;image-rendering:pixelated"></canvas>`;
     if (b.t === 'haus') {
       const H = HOUSE[b.lvl];
       h += `Bewohner: <b>${b.res}/${H.cap}</b><br>Zufriedenheit: <b>${b.h}%</b><br>Steuern: ${(b.res * H.tax * b.h / 100).toFixed(1)} 🪙 am Tag</p>`;
@@ -1255,7 +1024,7 @@ const ACTS = {
     log(`${R.ruler} dankt dir: +${q.reward} 🪙`, 'good');
     updateBadge(); updateHud(); refreshSheet(); saveSoon();
   },
-  goto(k) { const R = S.realms[k]; S.cam.x = R.cx * T + 8; S.cam.y = R.cy * T + 8; closeSheet(); },
+  goto(k) { const R = S.realms[k]; S.cam.x = R.cx * T + T / 2; S.cam.y = R.cy * T + T / 2; closeSheet(); },
   scout(x, y) {
     if (S.res.gold < SCOUT_COST) return;
     S.res.gold -= SCOUT_COST;
@@ -1264,7 +1033,7 @@ const ACTS = {
     closeSheet(); updateHud(); saveSoon();
   },
   help() { closeSheet(); showIntro(); },
-  home() { const b = S.b.find((q) => q.t === 'burg'); S.cam.x = b.x * T + 8; S.cam.y = b.y * T + 8; closeSheet(); },
+  home() { const b = S.b.find((q) => q.t === 'burg'); S.cam.x = b.x * T + T / 2; S.cam.y = b.y * T + T / 2; closeSheet(); },
   newgame() {
     if (!confirm('Wirklich eine neue Welt erschaffen? Dein jetziges Reich geht verloren.')) return;
     closeSheet(); exitBuild(); newGame(); showIntro(); save(); updateHud();
@@ -1402,7 +1171,7 @@ function nearOf(list, x, y, r) {
 function addWalker(from, to, o) {
   const path = findPath(from.x, from.y, to.x, to.y);
   if (!path || path.length < 3) return;
-  walkers.push({ path, k: 0, f: 0, dist: 0, ox: Math.round((Math.random() - 0.5) * 6), oy: Math.round((Math.random() - 0.5) * 4),
+  walkers.push({ path, k: 0, f: 0, dist: 0, ox: Math.round((Math.random() - 0.5) * 12), oy: Math.round((Math.random() - 0.5) * 8),
     skin: pick(SKIN), hair: pick(['#3a2a1a', '#5a3a22', '#c8a050', '#2a2a2a', '#8a4a2a']), ...o });
 }
 function spawnWalkers() {
@@ -1456,19 +1225,8 @@ function walkerPos(w) {
   const ax = a % N, ay = (a / N) | 0, bx = b % N, by = (b / N) | 0;
   // Am Anfang und Ende genau an der Tür, unterwegs leicht versetzt
   const edge = Math.min(1, (w.k + w.f) / 1, (w.path.length - 1 - w.k - w.f) / 1);
-  return { x: (ax + (bx - ax) * w.f) * T + 8 + w.ox * edge, y: (ay + (by - ay) * w.f) * T + 11 + w.oy * edge, dir: bx - ax };
+  return { x: (ax + (bx - ax) * w.f) * T + T / 2 + w.ox * edge, y: (ay + (by - ay) * w.f) * T + T * 0.72 + w.oy * edge, dir: bx - ax };
 }
-function drawWalker(w, p, X, Y, sc) {
-  const r = (dx, dy, ww, hh, col) => { ctx.fillStyle = col; ctx.fillRect(X(p.x + dx), Y(p.y + dy), Math.max(1, Math.round(ww * sc)), Math.max(1, Math.round(hh * sc))); };
-  const step = Math.floor(w.dist * 6) % 2;
-  r(-2, -0.5, 4, 1, 'rgba(0,0,0,.25)');                  // Schatten
-  r(-1, -2, 1, step ? 1 : 2, '#3a2a1a'); r(1, -2, 1, step ? 2 : 1, '#3a2a1a'); // Beine
-  r(-1.5, -5, 4, 3, OUT); r(-1, -5, 3, 3, w.tunic);       // Körper
-  r(-1, -7, 3, 2, w.skin); r(-1, -7.5, 3, 1, w.hair);    // Kopf
-  if (w.carry) { const sx = p.dir > 0 ? -2.5 : 1.5; r(sx - 0.5, -7, 3, 3, OUT); r(sx, -6.5, 2, 2, w.carry); }
-  if (season() === 3) r(-1, -8, 3, 1, '#b5452f');         // Wintermütze
-}
-
 // ---------- Wetter ----------
 let flakes = [];
 function drawWeather(now, dt, sea) {
