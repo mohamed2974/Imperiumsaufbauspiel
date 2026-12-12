@@ -1,7 +1,7 @@
 {
-  "name": "Titanenreich",
-  "short_name": "Titanenreich",
-  "description": "Baue dein Imperium auf dem Rücken eines wandernden Titanen.",
+  "name": "Kronland",
+  "short_name": "Kronland",
+  "description": "Offenes mittelalterliches Aufbauspiel: baue frei, erkunde die Welt, handle mit anderen Reichen.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
