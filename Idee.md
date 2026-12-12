@@ -1,0 +1,1 @@
+Als Prototyp ein Webbasiertes Handy Spiel (falls es als App nicht kompliziert ist dann als app) über Imperiumsaufbauspiel. Falls einfacher dann Pixel art. Es muss besonders sein nicht typisch wie die anderen Spiele. Du kannst mitentscheiden und Sachen vorschlagen.
