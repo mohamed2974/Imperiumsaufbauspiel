@@ -9,7 +9,7 @@
 const SW = 32, SH = 48, OVER = 16; // Sprite: 32 breit, 48 hoch, ragt 16 Pixel über das Feld
 const OUT = '#2a1d16';
 const MILL_HUB = [16, 17];
-const SMOKE = { haus0: [22, 12], haus1: [24, 5], haus2: [25, 6], baecker: [24, 6], koehler: [15, 28], schmelze: [21, 2], schmiede: [7, 20] };
+const SMOKE = { haus0: [22, 12], haus1: [24, 5], haus2: [25, 6], baecker: [24, 6], koehler: [15, 28], schmelze: [21, 2], schmiede: [7, 20], brauerei: [23, 2], ziegelei: [20, 6], badehaus: [10, 22] };
 
 // ---------- Farben ----------
 const clampB = (v) => Math.max(0, Math.min(255, Math.round(v)));
@@ -338,6 +338,99 @@ const SPR = {
     px(g, 19, 22, 2, 6, gd); px(g, 20, 12, 1, 11, '#d8dce4'); px(g, 18, 21, 5, 1, gk);
     px(g, 14, 35, 2, 1, gk); px(g, 17, 35, 2, 1, gk);
   },
+  jaeger(g) {
+    wall(g, 5, 30, 17, 15, 'log', '#7a5030');
+    door(g, 11, 36, 5, 9, '#5a3a22'); win(g, 18, 34, 2, 3);
+    roofG(g, 3, 19, 21, 12, '#4f6a34');
+    px(g, 11, 31, 1, 3, '#efe4c8'); px(g, 15, 31, 1, 3, '#efe4c8'); px(g, 9, 30, 3, 1, '#efe4c8'); px(g, 15, 30, 3, 1, '#efe4c8'); px(g, 12, 33, 3, 2, '#a8784a');
+    px(g, 24, 29, 1, 16, '#6b4524'); px(g, 30, 29, 1, 16, '#6b4524'); px(g, 24, 29, 7, 1, '#6b4524');
+    px(g, 25, 30, 5, 8, '#a8784a'); px(g, 26, 31, 3, 6, '#c49668'); px(g, 25, 30, 5, 1, '#8a5a34');
+    for (let k = 0; k < 9; k++) px(g, 2 + Math.round(Math.sin(k / 8 * Math.PI) * 2), 35 + k, 1, 1, '#6b4524');
+    px(g, 3, 35, 1, 9, '#e8dcc0');
+  },
+  schaeferei(g) {
+    wall(g, 2, 22, 13, 10, 'plank', '#b08050'); door(g, 6, 26, 4, 6, '#6a4224');
+    roofG(g, 1, 14, 15, 9, '#8a5a2a');
+    for (let x = 1; x < 32; x += 5) px(g, x, 33, 2, 12, '#7a4e2c');
+    px(g, 1, 35, 30, 1, '#a87440'); px(g, 1, 40, 30, 1, '#a87440');
+    px(g, 17, 22, 2, 11, '#7a4e2c'); px(g, 17, 24, 14, 1, '#a87440'); px(g, 17, 29, 14, 1, '#a87440'); px(g, 30, 22, 2, 11, '#7a4e2c');
+    const sheep = (x, y, d) => { ell(g, x, y, 4, 3, '#f4f0e8'); px(g, x - 3, y - 2, 3, 1, '#ffffff'); px(g, x + d * 4, y - 2, 3, 3, '#3a3230'); px(g, x - 2, y + 3, 1, 2, '#3a3230'); px(g, x + 2, y + 3, 1, 2, '#3a3230'); };
+    sheep(23, 27, 1); sheep(8, 41, -1); sheep(20, 42, 1);
+  },
+  imkerei(g) {
+    wall(g, 3, 28, 15, 13, 'plank', '#c49a62'); door(g, 8, 33, 4, 8); win(g, 14, 31, 2, 3);
+    roofT(g, 1, 18, 19, 10, '#a86a2a');
+    const skep = (x, y) => { ell(g, x, y, 4, 4, '#d8a840'); px(g, x - 4, y + 3, 9, 2, '#6b4524'); for (let k = -3; k < 3; k += 2) px(g, x - 3, y + k, 7, 1, '#b8862a'); px(g, x - 1, y + 1, 2, 2, '#3a2618'); };
+    skep(24, 29); skep(27, 39); skep(18, 42);
+    for (const [x, y] of [[21, 24], [28, 33], [24, 35], [14, 44], [30, 26]]) { px(g, x, y, 1, 1, '#2a2018'); px(g, x - 1, y - 1, 1, 1, '#ffffff'); }
+    for (const [x, y, c] of [[2, 44, '#f07aa0'], [5, 45, '#ffd040'], [12, 45, '#b07ae0']]) { px(g, x, y, 2, 2, c); }
+  },
+  weingut(g, sea = 1) {
+    const leaf = ['#6ab848', '#3f8a36', '#b88a30', null][sea];
+    for (let y = 22; y < 47; y += 6) {
+      px(g, 1, y + 3, 30, 1, '#8a6a48');
+      for (let x = 2; x < 31; x += 5) {
+        px(g, x, y, 1, 4, '#6b4524');
+        if (leaf) { px(g, x - 1, y, 4, 3, leaf); px(g, x, y - 1, 2, 1, shade(leaf, 1.2)); }
+        if (sea === 2 || (sea === 1 && x % 10 === 2)) { px(g, x + 1, y + 1, 2, 2, '#6a2a5a'); px(g, x + 1, y + 1, 1, 1, '#9a4a8a'); }
+      }
+    }
+    wall(g, 19, 12, 11, 9, 'stone', '#d8ccb0'); door(g, 23, 15, 4, 6, '#6a4224');
+    roofT(g, 17, 5, 15, 7, '#a8502a');
+    barrel(g, 13, 15);
+  },
+  ziegelei(g) {
+    ell(g, 12, 38, 10, 8, '#a8583a'); ell(g, 11, 35, 8, 6, '#b8684a');
+    for (let k = 0; k < 4; k++) px(g, 4 + k * 4, 31 + (k % 2) * 6, 3, 1, '#8a4228');
+    px(g, 9, 39, 6, 7, '#2a1a10'); px(g, 10, 41, 4, 5, '#ff8a2a'); px(g, 11, 43, 2, 3, '#ffd040');
+    wall(g, 18, 8, 5, 26, 'stone', '#9a5a40'); px(g, 17, 7, 7, 2, '#6a3a28');
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 2; c++) { const x = 24 + c * 4, y = 42 - r * 3; px(g, x, y, 4, 2, '#b8583a'); px(g, x, y, 4, 1, '#d8785a'); }
+    px(g, 24, 30, 7, 1, '#6b4524'); px(g, 24, 30, 1, 3, '#6b4524'); px(g, 30, 30, 1, 3, '#6b4524');
+  },
+  brauerei(g) {
+    wall(g, 3, 25, 22, 20, 'stone', '#c8a080');
+    win(g, 6, 29, 3, 4); win(g, 19, 29, 3, 4); door(g, 12, 36, 6, 9, '#6a4224');
+    roofT(g, 1, 13, 26, 12, '#6a4a3a');
+    px(g, 21, 4, 5, 12, '#c87a3a'); px(g, 20, 3, 7, 2, '#a85a2a'); px(g, 21, 4, 1, 12, '#e8a060');
+    px(g, 12, 28, 6, 5, '#e8d8a8'); px(g, 13, 29, 4, 3, '#d8a040'); px(g, 13, 28, 4, 1, '#ffffff');
+    barrel(g, 26, 39); barrel(g, 26, 33); barrel(g, 0, 40);
+  },
+  weberei(g) {
+    wall(g, 3, 26, 20, 19, 'plaster', '#eadfc6');
+    win(g, 6, 29, 3, 4); win(g, 16, 29, 3, 4); door(g, 10, 37, 5, 8);
+    roofT(g, 1, 14, 24, 12, '#4a6a8a');
+    px(g, 24, 24, 1, 21, '#6b4524'); px(g, 31, 24, 1, 21, '#6b4524'); px(g, 24, 24, 8, 1, '#6b4524');
+    px(g, 25, 25, 2, 12, '#3f6fd8'); px(g, 27, 25, 2, 9, '#d0453a'); px(g, 29, 25, 2, 14, '#e0a030');
+    for (let y = 27; y < 37; y += 3) px(g, 25, y, 2, 1, '#6a8ae8');
+    ell(g, 17, 43, 3, 2, '#8a5a2a'); px(g, 15, 41, 5, 1, '#f0ece4'); px(g, 16, 40, 3, 1, '#ffffff');
+  },
+  badehaus(g) {
+    wall(g, 3, 27, 26, 18, 'stone', '#e0d4c0');
+    for (const x of [6, 13, 20]) { px(g, x, 30, 4, 6, '#3a2a22'); px(g, x, 30, 4, 1, '#b8ae9c'); px(g, x + 1, 31, 2, 5, '#7ab8e0'); }
+    door(g, 13, 38, 6, 7, '#6a4224');
+    for (let i = 0; i < 12; i++) { const w = Math.round(Math.sqrt(1 - ((11 - i) / 12) ** 2) * 13); px(g, 16 - w, 15 + i, 2 * w, 1, i % 3 === 2 ? '#3a8a7a' : '#4aa090'); px(g, 16, 15 + i, w, 1, i % 3 === 2 ? '#2a6a5e' : '#3a8a7a'); }
+    px(g, 15, 12, 2, 3, '#e8c860');
+    px(g, 27, 38, 4, 7, '#d8d0c0'); px(g, 27, 39, 4, 1, '#d0453a');
+  },
+  schule(g) {
+    wall(g, 3, 25, 26, 20, 'plaster', '#f0e4c8');
+    for (const x of [6, 21]) { win(g, x, 28, 4, 5, false); win(g, x, 37, 4, 5, false); }
+    door(g, 14, 36, 5, 9, '#5a6a8a');
+    roofT(g, 1, 12, 30, 13, '#8a3a2a');
+    px(g, 13, 4, 7, 9, '#d8ccb0'); px(g, 12, 3, 9, 2, '#8a3a2a'); px(g, 15, 7, 3, 4, '#c8a040'); px(g, 16, 6, 1, 1, '#e8c860');
+    px(g, 12, 28, 8, 6, '#2a3a2a'); px(g, 13, 29, 6, 4, '#3a4a3a'); px(g, 14, 30, 3, 1, '#e0e0e0'); px(g, 14, 32, 4, 1, '#e0e0e0');
+  },
+  blumen(g) {
+    ell(g, 16, 36, 12, 8, '#6a4a2a'); ell(g, 16, 35, 11, 7, '#4a8a3a');
+    const fl = ['#f07aa0', '#ffd040', '#ffffff', '#e04a4a', '#b07ae0', '#ff9a3a'];
+    for (let k = 0; k < 16; k++) { const a = k * 2.4, r = (k % 4) * 2.5 + 1; const x = 16 + Math.round(Math.cos(a) * r * 1.4), y = 35 + Math.round(Math.sin(a) * r * 0.8); px(g, x, y, 2, 2, fl[k % fl.length]); px(g, x, y, 1, 1, '#ffffff'); }
+  },
+  teich(g) {
+    ell(g, 16, 35, 14, 9, '#8a857c'); ell(g, 16, 35, 12, 7, '#2a6aa8'); ell(g, 15, 34, 9, 5, '#3a7fc0'); px(g, 9, 31, 6, 1, '#8cc0e8');
+    for (const [x, y] of [[11, 36], [20, 33], [18, 38]]) { ell(g, x, y, 2, 1, '#3f8a3a'); px(g, x, y - 1, 1, 1, '#f8b8d0'); }
+    for (const x of [3, 5, 28]) { px(g, x, 27, 1, 8, '#4a7a30'); px(g, x, 26, 1, 2, '#7a5030'); }
+    for (let k = 4; k < 29; k += 5) px(g, k, 42, 3, 1, '#a9a49a');
+  },
   rhaus(g, c) {
     wall(g, 7, 30, 18, 15, 'plaster', '#d8c098');
     door(g, 14, 36, 5, 9); win(g, 9, 34, 3, 4); win(g, 21, 34, 3, 4);
@@ -345,7 +438,7 @@ const SPR = {
     chimney(g, 20, 13, 8);
   },
 };
-const FLAT = new Set(['farm', 'garten']); // liegen flach: kein Schlagschatten
+const FLAT = new Set(['farm', 'garten', 'blumen', 'teich']); // liegen flach: kein Schlagschatten
 
 const sprites = new Map();
 function sprite(key, fn, arg, flat) {
@@ -365,6 +458,7 @@ function sprite(key, fn, arg, flat) {
 }
 function spriteFor(t, lvl) {
   if (t === 'farm') { const sea = season(); return sprite('farm' + sea, SPR.farm, sea, true); }
+  if (t === 'weingut') { const sea = season(); return sprite('weingut' + sea, SPR.weingut, sea); }
   if (t === 'haus') return sprite('haus' + lvl, SPR['haus' + lvl]);
   return SPR[t] ? sprite(t, SPR[t], undefined, FLAT.has(t)) : null;
 }
