@@ -13,6 +13,8 @@ Ein **offenes mittelalterliches Aufbauspiel**. Kein festes Ziel, kein Zeitlimit:
   - Holz → Sägewerk → Bretter
   - Erz + Kohle → Eisenhütte → Eisen → Schmiede → Werkzeug
 - 👥 **Bewohner.** Sie essen Fisch und Brot und arbeiten in deinen Betrieben. Sind sie zufrieden (Essen, Abwechslung, Schönheit, Kirche, Taverne, Markt), zahlen sie mehr Steuern und ziehen in größere Häuser: Hütte → Bürgerhaus → Patrizierhaus.
+- 🍂 **Jahreszeiten.** Ein Jahr hat Frühling, Sommer, Herbst und Winter (je 6 Tage). Die Welt verändert sich mit: Blüten im Frühling, buntes Laub im Herbst, Schnee und zugefrorene Seen im Winter. Die Jahreszeiten wirken auch auf die Wirtschaft: Im Herbst ist Erntezeit (+50 %), im Winter ruhen die Felder, Fischer fangen nur die Hälfte und deine Bewohner heizen mit Holz. Wer keine Vorräte anlegt, friert.
+- 🚶 **Lebendige Dörfer.** Bewohner laufen zur Arbeit, tragen Waren zur Burg und gehen spazieren. Sie suchen sich Wege um Wasser, Berge und Gebäude herum und sind auf Straßen schneller. Auch in den Nachbarreichen sind Leute unterwegs.
 - 🚩 **Land und Nebel.** Wachtürme und Bergfriede vergrößern dein Land. Späher decken den Nebel auf.
 - 👑 **Andere Reiche.** Drei bis vier computergesteuerte Reiche wachsen auf derselben Insel und beanspruchen Land. Mit einem Marktplatz handelst du mit ihnen, machst Geschenke und erfüllst ihre Bitten. Je besser die Beziehung, desto besser die Preise.
 
@@ -34,5 +36,5 @@ Reines HTML, CSS und JavaScript, ohne Build-Schritt und ohne Abhängigkeiten. We
 | --- | --- |
 | `index.html` | Aufbau der Oberfläche |
 | `style.css` | Mobile-first Styling |
-| `game.js` | Welterzeugung, Wirtschaftssimulation, Nachbarreiche, Pixel-Art-Rendering, Steuerung |
+| `game.js` | Welterzeugung, Wirtschaftssimulation, Jahreszeiten, Dorfbewohner mit Wegfindung, Nachbarreiche, Pixel-Art-Rendering, Steuerung |
 | `manifest.webmanifest`, `sw.js`, `icons/` | PWA: installierbar und offline spielbar |

@@ -1,5 +1,5 @@
 // Einfacher Offline-Cache, damit das Spiel als App installiert und offline gespielt werden kann.
-const CACHE = 'kronland-v1';
+const CACHE = 'kronland-v2';
 const FILES = ['./', 'index.html', 'style.css', 'game.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES))));
 self.addEventListener('activate', (e) => e.waitUntil(
