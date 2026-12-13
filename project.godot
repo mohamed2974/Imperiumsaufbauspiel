@@ -1,0 +1,48 @@
+; Engine configuration file.
+; Kronland – offenes mittelalterliches Aufbauspiel (Godot 4)
+
+config_version=5
+
+[application]
+
+config/name="Kronland"
+config/description="Offenes mittelalterliches Aufbauspiel: baue frei, erkunde die Welt, handle mit anderen Reichen."
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.3", "Mobile")
+config/icon="res://icon.png"
+boot_splash/bg_color=Color(0.105882, 0.101961, 0.180392, 1)
+
+[autoload]
+
+Game="*res://scripts/game.gd"
+
+[debug]
+
+gdscript/warnings/integer_division=0
+gdscript/warnings/narrowing_conversion=0
+gdscript/warnings/unused_parameter=0
+gdscript/warnings/shadowed_variable=0
+gdscript/warnings/shadowed_global_identifier=0
+gdscript/warnings/confusable_local_declaration=0
+gdscript/warnings/inference_on_variant=0
+
+[display]
+
+window/size/viewport_width=450
+window/size/viewport_height=800
+window/size/window_width_override=450
+window/size/window_height_override=800
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=1
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=true
+
+[rendering]
+
+textures/canvas_textures/default_texture_filter=0
+renderer/rendering_method="mobile"
+renderer/rendering_method.mobile="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.141176, 0.352941, 0.580392, 1)
